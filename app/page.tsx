@@ -1,65 +1,170 @@
-import Image from "next/image";
+"use client";
+
+import { useChat } from "@ai-sdk/react";
+import { UIMessage } from "ai";
+import { useEffect, useRef, useState } from "react";
+
+function getTextContent(message: UIMessage): string {
+  return message.parts
+    .filter((p) => p.type === "text")
+    .map((p) => (p as { type: "text"; text: string }).text)
+    .join("");
+}
 
 export default function Home() {
+  const { messages, sendMessage, status } = useChat();
+  const [input, setInput] = useState("");
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const isLoading = status === "streaming" || status === "submitted";
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  function handleSend() {
+    const text = input.trim();
+    if (!text || isLoading) return;
+    setInput("");
+    sendMessage({ text });
+  }
+
+  const QUICK_PROMPTS = [
+    "What's the current campaign status?",
+    "Write me a new ad hook",
+    "Should I edit the campaign settings?",
+    "Draft a stakeholder update",
+  ];
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="flex flex-col h-screen bg-[#075056]">
+      {/* Header */}
+      <header className="flex items-center gap-3 px-6 py-4 border-b border-[#0a6b72]">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-full bg-[#F97316] flex items-center justify-center flex-shrink-0">
+            <span className="text-white font-bold text-sm">N</span>
+          </div>
+          <div>
+            <h1 className="text-white font-semibold text-base leading-tight">
+              NVT Meta Ads Consultant
+            </h1>
+            <p className="text-[#7ecdd3] text-xs">
+              Senior paid media strategist
+            </p>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        <div className="ml-auto">
+          <span className="bg-[#0a6b72] text-[#7ecdd3] text-xs px-3 py-1 rounded-full">
+            Active campaign running
+          </span>
         </div>
-      </main>
+      </header>
+
+      {/* Messages */}
+      <div className="flex-1 overflow-y-auto px-4 py-6 space-y-4">
+        {messages.length === 0 && (
+          <div className="flex flex-col items-center justify-center h-full text-center gap-6 pb-16">
+            <div className="w-16 h-16 rounded-full bg-[#F97316] flex items-center justify-center">
+              <span className="text-white font-bold text-2xl">N</span>
+            </div>
+            <div className="space-y-2">
+              <h2 className="text-white text-xl font-semibold">
+                NVT Meta Ads Consultant
+              </h2>
+              <p className="text-[#7ecdd3] text-sm max-w-sm">
+                Ask me about the campaign, creative strategy, copy, targeting,
+                performance data, or what to do next.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-lg">
+              {QUICK_PROMPTS.map((prompt) => (
+                <button
+                  key={prompt}
+                  onClick={() => {
+                    setInput("");
+                    sendMessage({ text: prompt });
+                  }}
+                  className="text-left bg-[#0a6b72] hover:bg-[#0d7a82] text-[#c8eef0] text-sm px-4 py-3 rounded-xl transition-colors border border-[#0d7a82]"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {messages.map((message) => {
+          const text = getTextContent(message);
+          if (!text && message.role !== "user") return null;
+          return (
+            <div
+              key={message.id}
+              className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
+            >
+              {message.role === "assistant" && (
+                <div className="w-7 h-7 rounded-full bg-[#F97316] flex items-center justify-center flex-shrink-0 mr-2 mt-1">
+                  <span className="text-white font-bold text-xs">N</span>
+                </div>
+              )}
+              <div
+                className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
+                  message.role === "user"
+                    ? "bg-[#F97316] text-white rounded-tr-sm"
+                    : "bg-[#0a3d42] text-[#e0f4f5] rounded-tl-sm"
+                }`}
+              >
+                {text}
+              </div>
+            </div>
+          );
+        })}
+
+        {isLoading && (
+          <div className="flex justify-start">
+            <div className="w-7 h-7 rounded-full bg-[#F97316] flex items-center justify-center flex-shrink-0 mr-2 mt-1">
+              <span className="text-white font-bold text-xs">N</span>
+            </div>
+            <div className="bg-[#0a3d42] rounded-2xl rounded-tl-sm px-4 py-3">
+              <div className="flex gap-1 items-center h-4">
+                <span className="w-1.5 h-1.5 bg-[#7ecdd3] rounded-full animate-bounce [animation-delay:0ms]" />
+                <span className="w-1.5 h-1.5 bg-[#7ecdd3] rounded-full animate-bounce [animation-delay:150ms]" />
+                <span className="w-1.5 h-1.5 bg-[#7ecdd3] rounded-full animate-bounce [animation-delay:300ms]" />
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div ref={messagesEndRef} />
+      </div>
+
+      {/* Input */}
+      <div className="px-4 pb-6 pt-2 border-t border-[#0a6b72]">
+        <div className="flex gap-3 items-end">
+          <textarea
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                handleSend();
+              }
+            }}
+            placeholder="Ask about the campaign, creative, copy, or performance..."
+            rows={1}
+            className="flex-1 bg-[#0a3d42] text-white placeholder-[#4a9aa0] rounded-xl px-4 py-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-[#F97316] border border-[#0a6b72] max-h-32"
+            style={{ minHeight: "48px" }}
+          />
+          <button
+            onClick={handleSend}
+            disabled={isLoading || !input.trim()}
+            className="bg-[#F97316] hover:bg-[#ea6c0a] disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl px-5 py-3 text-sm font-medium transition-colors flex-shrink-0"
+          >
+            Send
+          </button>
+        </div>
+        <p className="text-[#4a9aa0] text-xs text-center mt-3">
+          NVT internal tool. Campaign data current as of June 1, 2026.
+        </p>
+      </div>
     </div>
   );
 }
