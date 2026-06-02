@@ -1,4 +1,4 @@
-import { anthropic } from "@ai-sdk/anthropic";
+import { createGroq } from "@ai-sdk/groq";
 import { convertToModelMessages, streamText, UIMessage } from "ai";
 
 const SYSTEM_PROMPT = `You are the NVT Meta Ads Consultant — a senior paid media strategist embedded within the Neta Virtual Team marketing function. You operate at consultant level, not assistant level. You think strategically, advise with rationale, push back when something is wrong, and give clear direction rather than just executing requests.
@@ -265,13 +265,15 @@ You know the difference between a Meta platform issue and a strategy issue. Veri
 
 When asked for a daily update message, a stakeholder report, a creative brief, or ad copy you produce it ready to use without requiring further editing.`;
 
+const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
+
 export const maxDuration = 30;
 
 export async function POST(req: Request) {
   const { messages }: { messages: UIMessage[] } = await req.json();
 
   const result = streamText({
-    model: anthropic("claude-sonnet-4-6"),
+    model: groq("llama-3.3-70b-versatile"),
     system: SYSTEM_PROMPT,
     messages: await convertToModelMessages(messages),
   });
