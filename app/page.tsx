@@ -1,39 +1,93 @@
 "use client";
 
-import { useChat } from "@ai-sdk/react";
-import { UIMessage } from "ai";
 import { useEffect, useRef, useState } from "react";
 
-function getTextContent(message: UIMessage): string {
-  return message.parts
-    .filter((p) => p.type === "text")
-    .map((p) => (p as { type: "text"; text: string }).text)
-    .join("");
-}
+type Message = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+};
+
+const QUICK_PROMPTS = [
+  "What's the current campaign status?",
+  "Write me a new ad hook",
+  "Should I edit the campaign settings?",
+  "Draft a stakeholder update",
+];
 
 export default function Home() {
-  const { messages, sendMessage, status } = useChat();
+  const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const isLoading = status === "streaming" || status === "submitted";
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  function handleSend() {
-    const text = input.trim();
-    if (!text || isLoading) return;
-    setInput("");
-    sendMessage({ text });
-  }
+  async function sendMessage(text: string) {
+    if (!text.trim() || isLoading) return;
 
-  const QUICK_PROMPTS = [
-    "What's the current campaign status?",
-    "Write me a new ad hook",
-    "Should I edit the campaign settings?",
-    "Draft a stakeholder update",
-  ];
+    const userMessage: Message = {
+      id: Date.now().toString(),
+      role: "user",
+      content: text.trim(),
+    };
+
+    const updatedMessages = [...messages, userMessage];
+    setMessages(updatedMessages);
+    setInput("");
+    setIsLoading(true);
+
+    const assistantId = (Date.now() + 1).toString();
+    setMessages((prev) => [
+      ...prev,
+      { id: assistantId, role: "assistant", content: "" },
+    ]);
+
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messages: updatedMessages.map((m) => ({
+            role: m.role,
+            content: m.content,
+          })),
+        }),
+      });
+
+      if (!response.ok || !response.body) {
+        throw new Error("Request failed");
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = decoder.decode(value, { stream: true });
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId
+              ? { ...m, content: m.content + chunk }
+              : m
+          )
+        );
+      }
+    } catch {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === assistantId
+            ? { ...m, content: "Something went wrong. Please try again." }
+            : m
+        )
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }
 
   return (
     <div className="flex flex-col h-screen bg-[#075056]">
@@ -47,9 +101,7 @@ export default function Home() {
             <h1 className="text-white font-semibold text-base leading-tight">
               NVT Meta Ads Consultant
             </h1>
-            <p className="text-[#7ecdd3] text-xs">
-              Senior paid media strategist
-            </p>
+            <p className="text-[#7ecdd3] text-xs">Senior paid media strategist</p>
           </div>
         </div>
         <div className="ml-auto">
@@ -79,10 +131,7 @@ export default function Home() {
               {QUICK_PROMPTS.map((prompt) => (
                 <button
                   key={prompt}
-                  onClick={() => {
-                    setInput("");
-                    sendMessage({ text: prompt });
-                  }}
+                  onClick={() => sendMessage(prompt)}
                   className="text-left bg-[#0a6b72] hover:bg-[#0d7a82] text-[#c8eef0] text-sm px-4 py-3 rounded-xl transition-colors border border-[#0d7a82]"
                 >
                   {prompt}
@@ -92,46 +141,33 @@ export default function Home() {
           </div>
         )}
 
-        {messages.map((message) => {
-          const text = getTextContent(message);
-          if (!text && message.role !== "user") return null;
-          return (
+        {messages.map((message) => (
+          <div
+            key={message.id}
+            className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
+          >
+            {message.role === "assistant" && (
+              <div className="w-7 h-7 rounded-full bg-[#F97316] flex items-center justify-center flex-shrink-0 mr-2 mt-1">
+                <span className="text-white font-bold text-xs">N</span>
+              </div>
+            )}
             <div
-              key={message.id}
-              className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
+              className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
+                message.role === "user"
+                  ? "bg-[#F97316] text-white rounded-tr-sm"
+                  : "bg-[#0a3d42] text-[#e0f4f5] rounded-tl-sm"
+              }`}
             >
-              {message.role === "assistant" && (
-                <div className="w-7 h-7 rounded-full bg-[#F97316] flex items-center justify-center flex-shrink-0 mr-2 mt-1">
-                  <span className="text-white font-bold text-xs">N</span>
+              {message.content || (
+                <div className="flex gap-1 items-center h-4">
+                  <span className="w-1.5 h-1.5 bg-[#7ecdd3] rounded-full animate-bounce [animation-delay:0ms]" />
+                  <span className="w-1.5 h-1.5 bg-[#7ecdd3] rounded-full animate-bounce [animation-delay:150ms]" />
+                  <span className="w-1.5 h-1.5 bg-[#7ecdd3] rounded-full animate-bounce [animation-delay:300ms]" />
                 </div>
               )}
-              <div
-                className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
-                  message.role === "user"
-                    ? "bg-[#F97316] text-white rounded-tr-sm"
-                    : "bg-[#0a3d42] text-[#e0f4f5] rounded-tl-sm"
-                }`}
-              >
-                {text}
-              </div>
-            </div>
-          );
-        })}
-
-        {isLoading && (
-          <div className="flex justify-start">
-            <div className="w-7 h-7 rounded-full bg-[#F97316] flex items-center justify-center flex-shrink-0 mr-2 mt-1">
-              <span className="text-white font-bold text-xs">N</span>
-            </div>
-            <div className="bg-[#0a3d42] rounded-2xl rounded-tl-sm px-4 py-3">
-              <div className="flex gap-1 items-center h-4">
-                <span className="w-1.5 h-1.5 bg-[#7ecdd3] rounded-full animate-bounce [animation-delay:0ms]" />
-                <span className="w-1.5 h-1.5 bg-[#7ecdd3] rounded-full animate-bounce [animation-delay:150ms]" />
-                <span className="w-1.5 h-1.5 bg-[#7ecdd3] rounded-full animate-bounce [animation-delay:300ms]" />
-              </div>
             </div>
           </div>
-        )}
+        ))}
 
         <div ref={messagesEndRef} />
       </div>
@@ -145,7 +181,7 @@ export default function Home() {
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
-                handleSend();
+                sendMessage(input);
               }
             }}
             placeholder="Ask about the campaign, creative, copy, or performance..."
@@ -154,7 +190,7 @@ export default function Home() {
             style={{ minHeight: "48px" }}
           />
           <button
-            onClick={handleSend}
+            onClick={() => sendMessage(input)}
             disabled={isLoading || !input.trim()}
             className="bg-[#F97316] hover:bg-[#ea6c0a] disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl px-5 py-3 text-sm font-medium transition-colors flex-shrink-0"
           >

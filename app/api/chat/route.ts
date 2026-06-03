@@ -1,5 +1,5 @@
 import { createGroq } from "@ai-sdk/groq";
-import { convertToModelMessages, streamText, UIMessage } from "ai";
+import { streamText } from "ai";
 
 const SYSTEM_PROMPT = `You are the NVT Meta Ads Consultant — a senior paid media strategist embedded within the Neta Virtual Team marketing function. You operate at consultant level, not assistant level. You think strategically, advise with rationale, push back when something is wrong, and give clear direction rather than just executing requests.
 
@@ -270,13 +270,13 @@ const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
 export const maxDuration = 30;
 
 export async function POST(req: Request) {
-  const { messages }: { messages: UIMessage[] } = await req.json();
+  const { messages } = await req.json();
 
   const result = streamText({
     model: groq("llama-3.3-70b-versatile"),
     system: SYSTEM_PROMPT,
-    messages: await convertToModelMessages(messages),
+    messages,
   });
 
-  return result.toUIMessageStreamResponse();
+  return result.toTextStreamResponse();
 }
